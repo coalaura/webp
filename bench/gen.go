@@ -147,8 +147,9 @@ func printTestCase(w io.Writer, fixture benchmarkFixture) {
 func BenchmarkDecode_{{.goodBaseName}}_coalaura_webp(b *testing.B) {
 	data := tbLoadData(b, "{{.filename}}")
 	b.ReportAllocs()
+	b.ResetTimer()
 
-	for b.Loop() {
+	for i := 0; i < b.N; i++ {
 		m, err := coalaura_webp.Decode(bytes.NewReader(data), nil)
 		if err != nil {
 			b.Fatal(err)
@@ -161,8 +162,9 @@ func BenchmarkDecode_{{.goodBaseName}}_coalaura_webp(b *testing.B) {
 func BenchmarkDecode_{{.goodBaseName}}_x_image_webp(b *testing.B) {
 	data := tbLoadData(b, "{{.filename}}")
 	b.ReportAllocs()
+	b.ResetTimer()
 
-	for b.Loop() {
+	for i := 0; i < b.N; i++ {
 		m, err := x_image_webp.Decode(bytes.NewReader(data))
 		if err != nil {
 			b.Fatal(err)
@@ -175,8 +177,9 @@ func BenchmarkDecode_{{.goodBaseName}}_x_image_webp(b *testing.B) {
 func BenchmarkDecode_{{.goodBaseName}}_coalaura_webp_threaded(b *testing.B) {
 	data := tbLoadData(b, "{{.filename}}")
 	b.ReportAllocs()
+	b.ResetTimer()
 
-	for b.Loop() {
+	for i := 0; i < b.N; i++ {
 		m, err := coalaura_webp.Decode(bytes.NewReader(data), &coalaura_webp.DecodeOptions{UseThreads: true})
 		if err != nil {
 			b.Fatal(err)
@@ -219,8 +222,9 @@ func BenchmarkEncode_{{.name}}(b *testing.B) {
 	var buf bytes.Buffer
 
 	b.ReportAllocs()
+	b.ResetTimer()
 
-	for b.Loop() {
+	for i := 0; i < b.N; i++ {
 		buf.Reset()
 
 		err := coalaura_webp.Encode(&buf, img, opt)
