@@ -214,58 +214,9 @@ func EncodeAll(w io.Writer, anim *Animation, opt *Options) error {
 	}
 	defer C.WebPAnimEncoderDelete(enc)
 
-	method := DefaultMethod
-	targetSize := 0
-	alphaQuality := DefaultAlphaQuality
-	autoFilter := false
-	exact := false
-	lossless := false
-	useThreads := false
-	quality := float32(DefaultQuality)
-	if opt != nil {
-		method = opt.Method
-		targetSize = opt.TargetSize
-		alphaQuality = opt.AlphaQuality
-		if alphaQuality == 0 {
-			alphaQuality = DefaultAlphaQuality
-		}
-		autoFilter = opt.AutoFilter
-		exact = opt.Exact
-		lossless = opt.Lossless
-		useThreads = opt.UseThreads
-		if targetSize == 0 {
-			quality = opt.Quality
-		}
-	}
-
-	var config C.WebPConfig
-	if lossless {
-		if C.WebPConfigInit(&config) == 0 {
-			return errors.New("webp: EncodeAll, init config failed")
-		}
-		config.lossless = 1
-		config.quality = C.float(quality)
-	} else {
-		if C.WebPConfigPreset(&config, C.WEBP_PRESET_DEFAULT, C.float(quality)) == 0 {
-			return errors.New("webp: EncodeAll, init config failed")
-		}
-	}
-	config.method = C.int(method)
-	config.target_size = C.int(targetSize)
-	config.alpha_quality = C.int(alphaQuality)
-	if autoFilter {
-		config.autofilter = 1
-	}
-	if exact {
-		config.exact = 1
-	}
-	if useThreads {
-		config.thread_level = 1
-	} else {
-		config.thread_level = 0
-	}
-	if C.WebPValidateConfig(&config) == 0 {
-		return errors.New("webp: EncodeAll, invalid config")
+	config, err := encoderConfig(opt, true)
+	if err != nil {
+		return err
 	}
 
 	timestamp := 0

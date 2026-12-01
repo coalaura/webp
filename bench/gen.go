@@ -22,38 +22,43 @@ import (
 	"strings"
 )
 
+type benchmarkFixture struct {
+	filename string
+	lossless bool
+}
+
 var (
 	flagOutputFilename = flag.String("output", "z_benchmark_test.go", "output file name")
 )
 
-var testFilenames = []string{
-	"1_webp_a.webp",
-	"1_webp_ll.webp",
-	"2_webp_a.webp",
-	"2_webp_ll.webp",
-	"3_webp_a.webp",
-	"3_webp_ll.webp",
-	"4_webp_a.webp",
-	"4_webp_ll.webp",
-	"5_webp_a.webp",
-	"5_webp_ll.webp",
-	"blue-purple-pink-large.lossless.webp",
-	"blue-purple-pink-large.no-filter.lossy.webp",
-	"blue-purple-pink-large.normal-filter.lossy.webp",
-	"blue-purple-pink-large.simple-filter.lossy.webp",
-	"blue-purple-pink.lossless.webp",
-	"blue-purple-pink.lossy.webp",
-	"gopher-doc.1bpp.lossless.webp",
-	"gopher-doc.2bpp.lossless.webp",
-	"gopher-doc.4bpp.lossless.webp",
-	"gopher-doc.8bpp.lossless.webp",
-	"photo.lossy.webp",
-	"tux.lossless.webp",
-	"video-001.lossy.webp",
-	"video-001.webp",
-	"yellow_rose.lossless.webp",
-	"yellow_rose.lossy-with-alpha.webp",
-	"yellow_rose.lossy.webp",
+var testFixtures = []benchmarkFixture{
+	{"1_webp_a.webp", false},
+	{"1_webp_ll.webp", true},
+	{"2_webp_a.webp", false},
+	{"2_webp_ll.webp", true},
+	{"3_webp_a.webp", false},
+	{"3_webp_ll.webp", true},
+	{"4_webp_a.webp", false},
+	{"4_webp_ll.webp", true},
+	{"5_webp_a.webp", false},
+	{"5_webp_ll.webp", true},
+	{"blue-purple-pink-large.lossless.webp", true},
+	{"blue-purple-pink-large.no-filter.lossy.webp", false},
+	{"blue-purple-pink-large.normal-filter.lossy.webp", false},
+	{"blue-purple-pink-large.simple-filter.lossy.webp", false},
+	{"blue-purple-pink.lossless.webp", true},
+	{"blue-purple-pink.lossy.webp", false},
+	{"gopher-doc.1bpp.lossless.webp", true},
+	{"gopher-doc.2bpp.lossless.webp", true},
+	{"gopher-doc.4bpp.lossless.webp", true},
+	{"gopher-doc.8bpp.lossless.webp", true},
+	{"photo.lossy.webp", false},
+	{"tux.lossless.webp", true},
+	{"video-001.lossy.webp", false},
+	{"video-001.webp", false},
+	{"yellow_rose.lossless.webp", true},
+	{"yellow_rose.lossy-with-alpha.webp", false},
+	{"yellow_rose.lossy.webp", false},
 }
 
 func main() {
@@ -61,8 +66,8 @@ func main() {
 
 	var buf bytes.Buffer
 	printHeader(&buf, *flagOutputFilename)
-	for _, filename := range testFilenames {
-		printTestCase(&buf, filename)
+	for _, fixture := range testFixtures {
+		printTestCase(&buf, fixture)
 	}
 
 	data, err := format.Source(buf.Bytes())
@@ -92,7 +97,6 @@ import (
 	"bytes"
 	"image"
 	"os"
-	"strings"
 	"testing"
 
 	coalaura_webp "github.com/coalaura/webp"
@@ -104,105 +108,142 @@ func tbLoadData(tb testing.TB, filename string) []byte {
 	if err != nil {
 		tb.Fatal(err)
 	}
+
 	return data
 }
 
 func tbLoadImage(tb testing.TB, filename string) image.Image {
 	data := tbLoadData(tb, filename)
+
 	m, err := x_image_webp.Decode(bytes.NewReader(data))
 	if err != nil {
 		tb.Fatal(err)
 	}
+
 	return m
 }
 
-func encodeOptionsForFilename(filename string, useThreads bool) *coalaura_webp.Options {
+func encodeOptions(lossless, useThreads bool, level int) *coalaura_webp.Options {
 	opt := &coalaura_webp.Options{
-		Lossless:     strings.Contains(filename, "lossless"),
+		Lossless:     lossless,
 		Quality:      coalaura_webp.DefaultQuality,
 		Method:       coalaura_webp.DefaultMethod,
 		AlphaQuality: coalaura_webp.DefaultAlphaQuality,
 		UseThreads:   useThreads,
 	}
+
+	if level >= 0 {
+		opt.LosslessLevel = &level
+	}
+
 	return opt
 }
 
 `[1:], outputFilename)
 }
 
-func printTestCase(w io.Writer, filename string) {
+func printTestCase(w io.Writer, fixture benchmarkFixture) {
 	s := `
 func BenchmarkDecode_{{.goodBaseName}}_coalaura_webp(b *testing.B) {
 	data := tbLoadData(b, "{{.filename}}")
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	b.ReportAllocs()
+
+	for b.Loop() {
 		m, err := coalaura_webp.Decode(bytes.NewReader(data), nil)
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		_ = m
 	}
 }
 
 func BenchmarkDecode_{{.goodBaseName}}_x_image_webp(b *testing.B) {
 	data := tbLoadData(b, "{{.filename}}")
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	b.ReportAllocs()
+
+	for b.Loop() {
 		m, err := x_image_webp.Decode(bytes.NewReader(data))
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		_ = m
 	}
 }
 
 func BenchmarkDecode_{{.goodBaseName}}_coalaura_webp_threaded(b *testing.B) {
 	data := tbLoadData(b, "{{.filename}}")
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	b.ReportAllocs()
+
+	for b.Loop() {
 		m, err := coalaura_webp.Decode(bytes.NewReader(data), &coalaura_webp.DecodeOptions{UseThreads: true})
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		_ = m
 	}
 }
 
-func BenchmarkEncode_{{.goodBaseName}}_coalaura_webp(b *testing.B) {
-	img := tbLoadImage(b, "{{.filename}}")
-	opt := encodeOptionsForFilename("{{.filename}}", false)
-	var buf bytes.Buffer
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		buf.Reset()
-		if err := coalaura_webp.Encode(&buf, img, opt); err != nil {
-			b.Fatal(err)
-		}
+`
+	s = strings.ReplaceAll(s, "{{.goodBaseName}}", goodBaseName(fixture.filename))
+	s = strings.ReplaceAll(s, "{{.filename}}", fixture.filename)
+	fmt.Fprintln(w, s)
+
+	printEncodeCase(w, fixture, -1)
+	if fixture.lossless {
+		printEncodeCase(w, fixture, 8)
+		printEncodeCase(w, fixture, 9)
 	}
 }
 
-func BenchmarkEncode_{{.goodBaseName}}_coalaura_webp_threaded(b *testing.B) {
+func printEncodeCase(w io.Writer, fixture benchmarkFixture, level int) {
+	suffix := ""
+	if level >= 0 {
+		suffix = fmt.Sprintf("_level_%d", level)
+	}
+
+	threadModes := []bool{false, true}
+	for _, threaded := range threadModes {
+		name := goodBaseName(fixture.filename) + "_coalaura_webp" + suffix
+		if threaded {
+			name += "_threaded"
+		}
+
+		s := `
+func BenchmarkEncode_{{.name}}(b *testing.B) {
 	img := tbLoadImage(b, "{{.filename}}")
-	opt := encodeOptionsForFilename("{{.filename}}", true)
+	opt := encodeOptions({{.lossless}}, {{.threaded}}, {{.level}})
+
 	var buf bytes.Buffer
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	b.ReportAllocs()
+
+	for b.Loop() {
 		buf.Reset()
-		if err := coalaura_webp.Encode(&buf, img, opt); err != nil {
+
+		err := coalaura_webp.Encode(&buf, img, opt)
+		if err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
 `
-	s = strings.Replace(s, "{{.goodBaseName}}", goodBaseName(filename), -1)
-	s = strings.Replace(s, "{{.filename}}", filename, -1)
-	fmt.Fprintln(w, s)
+		s = strings.ReplaceAll(s, "{{.name}}", name)
+		s = strings.ReplaceAll(s, "{{.filename}}", fixture.filename)
+		s = strings.ReplaceAll(s, "{{.lossless}}", fmt.Sprint(fixture.lossless))
+		s = strings.ReplaceAll(s, "{{.threaded}}", fmt.Sprint(threaded))
+		s = strings.ReplaceAll(s, "{{.level}}", fmt.Sprint(level))
+		fmt.Fprintln(w, s)
+	}
 }
 
 func goodBaseName(name string) string {
 	name = filepath.Base(name)
-	if idx := strings.LastIndex(name, "."); idx >= 0 {
+	idx := strings.LastIndex(name, ".")
+	if idx >= 0 {
 		name = name[:idx]
 	}
 	temp := []rune(name)

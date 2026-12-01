@@ -553,34 +553,15 @@ static int webpGoWriter(const uint8_t* data, size_t data_size, const WebPPicture
 
 int webpEncodeToWriter(
 	const uint8_t* pixels, int width, int height, int stride, int mode,
-	int lossless, int exact, int lossless_level, float quality_factor,
-	int method, int target_size, int alpha_quality, int autofilter,
-	int thread_level, void* custom_ptr
+	const WebPConfig* config, void* custom_ptr
 ) {
-	WebPConfig config;
 	WebPPicture pic;
 	int ok;
 
-	if (lossless) {
-		if (lossless_level >= 0) {
-			if (!WebPConfigLosslessPreset(&config, lossless_level)) return 0;
-		} else if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, 100)) {
-			return 0;
-		}
-		config.lossless = 1;
-	} else if (!WebPConfigPreset(&config, WEBP_PRESET_DEFAULT, quality_factor)) {
-		return 0;
-	}
-	config.exact = exact;
-	config.method = method;
-	config.target_size = target_size;
-	config.alpha_quality = alpha_quality;
-	config.autofilter = autofilter;
-	config.thread_level = thread_level;
-	if (!WebPValidateConfig(&config) || !WebPPictureInit(&pic)) return 0;
+	if (!WebPValidateConfig(config) || !WebPPictureInit(&pic)) return 0;
 	pic.width = width;
 	pic.height = height;
-	pic.use_argb = lossless;
+	pic.use_argb = config->lossless;
 	pic.writer = webpGoWriter;
 	pic.custom_ptr = custom_ptr;
 
@@ -589,7 +570,7 @@ int webpEncodeToWriter(
 			WebPPictureFree(&pic);
 			return 0;
 		}
-		if (lossless) {
+		if (config->lossless) {
 			for (int y = 0; y < height; ++y) {
 				const uint8_t* src = pixels + y * stride;
 				uint32_t* dst = pic.argb + y * pic.argb_stride;
@@ -605,11 +586,11 @@ int webpEncodeToWriter(
 				memset(pic.v + y * pic.uv_stride, 128, (width + 1) / 2);
 			}
 		}
-		ok = WebPEncode(&config, &pic);
+		ok = WebPEncode(config, &pic);
 	} else if (mode == 3) {
-		ok = WebPPictureImportRGB(&pic, pixels, stride) && WebPEncode(&config, &pic);
+		ok = WebPPictureImportRGB(&pic, pixels, stride) && WebPEncode(config, &pic);
 	} else {
-		ok = WebPPictureImportRGBA(&pic, pixels, stride) && WebPEncode(&config, &pic);
+		ok = WebPPictureImportRGBA(&pic, pixels, stride) && WebPEncode(config, &pic);
 	}
 	WebPPictureFree(&pic);
 	return ok;

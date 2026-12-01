@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <webp/decode.h>
+#include <webp/encode.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -93,9 +94,7 @@ uint8_t* webpEncodeLosslessRGBA(
 
 int webpEncodeToWriter(
 	const uint8_t* pixels, int width, int height, int stride, int mode,
-	int lossless, int exact, int lossless_level, float quality_factor,
-	int method, int target_size, int alpha_quality, int autofilter,
-	int thread_level, void* custom_ptr
+	const WebPConfig* config, void* custom_ptr
 );
 
 char* webpGetEXIF(const uint8_t* data, size_t data_size, size_t* metadata_size);

@@ -17,25 +17,6 @@ import (
 	"reflect"
 )
 
-func writeAll(w io.Writer, data []byte) error {
-	for len(data) > 0 {
-		n, err := w.Write(data)
-		if n < 0 || n > len(data) {
-			return errors.New("webp: invalid writer count")
-		}
-		if n > 0 {
-			data = data[n:]
-		}
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return io.ErrShortWrite
-		}
-	}
-	return nil
-}
-
 // DefaultQuality is the default lossy quality used by Encode.
 const DefaultQuality = 90
 
@@ -56,7 +37,8 @@ type Options struct {
 	Method       int     // Quality/speed trade-off (0=fast, 6=slower-better)
 	UseThreads   bool    // Enable libwebp multi-threading (default true)
 	// LosslessLevel selects libwebp's lossless preset (0 fastest through 9
-	// smallest). Nil preserves the legacy quality-100/method configuration.
+	// smallest), overriding Method and Quality when Lossless is true.
+	// Nil preserves the legacy method and quality configuration.
 	LosslessLevel *int
 }
 
@@ -72,7 +54,7 @@ func Save(name string, m image.Image, opt *Options) (err error) {
 	}
 	defer f.Close()
 
-	return encode(f, m, opt)
+	return Encode(f, m, opt)
 }
 
 // Encode writes the image m to w in WEBP format.
@@ -120,22 +102,13 @@ func encodeSettings(opt *Options) (method, targetSize, alphaQuality int, autoFil
 
 func encode(w io.Writer, m image.Image, opt *Options) (err error) {
 	var output []byte
-	method := DefaultMethod
-	targetSize := 0
-	alphaQuality := DefaultAlphaQuality
-	autoFilter := false
-	useThreads := true
-	if opt != nil {
-		method = opt.Method
-		targetSize = opt.TargetSize
-		alphaQuality = opt.AlphaQuality
-		if alphaQuality == 0 {
-			alphaQuality = DefaultAlphaQuality
-		}
-		autoFilter = opt.AutoFilter
-		useThreads = opt.UseThreads
+
+	method, targetSize, alphaQuality, autoFilter, useThreads, quality, lossless, exact, _, err := encodeSettings(opt)
+	if err != nil {
+		return err
 	}
-	if opt != nil && opt.Lossless {
+
+	if lossless {
 		switch m := adjustImage(m).(type) {
 		case *image.Gray:
 			if output, err = encodeLosslessGray(m, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
@@ -146,7 +119,7 @@ func encode(w io.Writer, m image.Image, opt *Options) (err error) {
 				return
 			}
 		case *image.RGBA:
-			if opt.Exact {
+			if exact {
 				output, err = encodeExactLosslessRGBA(m, method, targetSize, alphaQuality, autoFilter, useThreads)
 			} else {
 				output, err = encodeLosslessRGBA(m, method, targetSize, alphaQuality, autoFilter, useThreads)
@@ -158,13 +131,6 @@ func encode(w io.Writer, m image.Image, opt *Options) (err error) {
 			panic("image/webp: Encode, unreachable!")
 		}
 	} else {
-		quality := float32(DefaultQuality)
-		if opt != nil {
-			if targetSize == 0 {
-				quality = opt.Quality
-			}
-		}
-
 		switch m := adjustImage(m).(type) {
 		case *image.Gray:
 			if output, err = encodeGray(m, quality, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
@@ -183,6 +149,29 @@ func encode(w io.Writer, m image.Image, opt *Options) (err error) {
 		}
 	}
 	return writeAll(w, output)
+}
+
+func writeAll(w io.Writer, data []byte) error {
+	for len(data) > 0 {
+		n, err := w.Write(data)
+		if n < 0 || n > len(data) {
+			return errors.New("webp: invalid writer count")
+		}
+
+		if n > 0 {
+			data = data[n:]
+		}
+
+		if err != nil {
+			return err
+		}
+
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+	}
+
+	return nil
 }
 
 func adjustImage(m image.Image) image.Image {

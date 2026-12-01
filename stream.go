@@ -47,7 +47,8 @@ func EncodeTo(w io.Writer, m image.Image, opt *Options) error {
 	if w == nil || m == nil {
 		return errors.New("webp: EncodeTo, nil writer or image")
 	}
-	method, targetSize, alphaQuality, autoFilter, useThreads, quality, lossless, exact, level, err := encodeSettings(opt)
+
+	config, err := encoderConfig(opt, false)
 	if err != nil {
 		return err
 	}
@@ -71,8 +72,7 @@ func EncodeTo(w io.Writer, m image.Image, opt *Options) error {
 	defer handle.Delete()
 	ok := C.webpEncodeToWriter(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height), C.int(stride), C.int(mode),
-		C.int(boolToInt(lossless)), C.int(boolToInt(exact)), C.int(level), C.float(quality), C.int(method),
-		C.int(targetSize), C.int(alphaQuality), C.int(boolToInt(autoFilter)), C.int(boolToInt(useThreads)), unsafe.Pointer(handle),
+		&config, unsafe.Pointer(handle),
 	)
 	if state.err != nil {
 		return state.err
