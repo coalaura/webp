@@ -52,15 +52,30 @@ func EncodeTo(w io.Writer, m image.Image, opt *Options) error {
 	if err != nil {
 		return err
 	}
-	var pix []byte
-	var width, height, stride, mode int
-	switch m := adjustImage(m).(type) {
+
+	var (
+		pix    []byte
+		width  int
+		height int
+		stride int
+		mode   int
+		nrgba  bool
+	)
+
+	switch m := adjustEncodeImage(m, config.lossless != 0).(type) {
 	case *image.Gray:
 		pix, width, height, stride, mode = m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, 1
 	case *RGBImage:
 		pix, width, height, stride, mode = m.XPix, m.XRect.Dx(), m.XRect.Dy(), m.XStride, 3
 	case *image.RGBA:
 		pix, width, height, stride, mode = m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, 4
+	case *image.NRGBA:
+		pix = m.Pix
+		width = m.Rect.Dx()
+		height = m.Rect.Dy()
+		stride = m.Stride
+		mode = 4
+		nrgba = true
 	default:
 		return errors.New("webp: EncodeTo, unsupported image type")
 	}
@@ -72,7 +87,7 @@ func EncodeTo(w io.Writer, m image.Image, opt *Options) error {
 	defer handle.Delete()
 	ok := C.webpEncodeToWriter(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height), C.int(stride), C.int(mode),
-		&config, unsafe.Pointer(handle),
+		&config, unsafe.Pointer(handle), C.int(boolToInt(nrgba)),
 	)
 	if state.err != nil {
 		return state.err

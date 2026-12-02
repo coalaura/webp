@@ -506,9 +506,47 @@ uint8_t* webpEncodeLosslessRGB(
 }
 
 
+static int webpImportNRGBA(WebPPicture* picture, const uint8_t* pixels, int stride) {
+	picture->use_argb = 1;
+	if (!WebPPictureAlloc(picture)) {
+		return 0;
+	}
+
+	for (int row = 0; row < picture->height; ++row) {
+		const uint8_t* source = pixels + (size_t)row * stride;
+		uint32_t* destination = picture->argb + (size_t)row * picture->argb_stride;
+
+		for (int column = 0; column < picture->width; ++column) {
+			const uint32_t alpha = source[3];
+			uint32_t red = source[0];
+			uint32_t green = source[1];
+			uint32_t blue = source[2];
+
+			// Match Go's mulAlpha8, including clearing RGB at alpha zero even in exact mode.
+			if (alpha != 255) {
+				red = (red * 0x101u * alpha / 0xffu) >> 8;
+				green = (green * 0x101u * alpha / 0xffu) >> 8;
+				blue = (blue * 0x101u * alpha / 0xffu) >> 8;
+			}
+
+			destination[column] = (alpha << 24) | (red << 16) | (green << 8) | blue;
+			source += 4;
+		}
+	}
+
+	return 1;
+}
+
 uint8_t* webpEncodeLosslessRGBA(
 	int exact, const uint8_t* rgba, int width, int height, int stride,
 	int method, int target_size, int alpha_quality, int autofilter, int thread_level, size_t* output_size
+) {
+	return webpEncodeLosslessRGBAImport(exact, rgba, width, height, stride, method, target_size, alpha_quality, autofilter, thread_level, output_size, 0);
+}
+
+uint8_t* webpEncodeLosslessRGBAImport(
+	int exact, const uint8_t* rgba, int width, int height, int stride,
+	int method, int target_size, int alpha_quality, int autofilter, int thread_level, size_t* output_size, int nrgba
 ) {
 	WebPPicture pic;
 	WebPMemoryWriter wrt;
@@ -535,7 +573,8 @@ uint8_t* webpEncodeLosslessRGBA(
 	pic.custom_ptr = &wrt;
 	WebPMemoryWriterInit(&wrt);
 
-	ok = WebPPictureImportRGBA(&pic, rgba, stride) && WebPEncode(&config, &pic);
+	ok = nrgba ? webpImportNRGBA(&pic, rgba, stride) : WebPPictureImportRGBA(&pic, rgba, stride);
+	ok = ok && WebPEncode(&config, &pic);
 
 	WebPPictureFree(&pic);
 	if (!ok) {
@@ -553,7 +592,7 @@ static int webpGoWriter(const uint8_t* data, size_t data_size, const WebPPicture
 
 int webpEncodeToWriter(
 	const uint8_t* pixels, int width, int height, int stride, int mode,
-	const WebPConfig* config, void* custom_ptr
+	const WebPConfig* config, void* custom_ptr, int nrgba
 ) {
 	WebPPicture pic;
 	int ok;
@@ -589,6 +628,8 @@ int webpEncodeToWriter(
 		ok = WebPEncode(config, &pic);
 	} else if (mode == 3) {
 		ok = WebPPictureImportRGB(&pic, pixels, stride) && WebPEncode(config, &pic);
+	} else if (nrgba) {
+		ok = webpImportNRGBA(&pic, pixels, stride) && WebPEncode(config, &pic);
 	} else {
 		ok = WebPPictureImportRGBA(&pic, pixels, stride) && WebPEncode(config, &pic);
 	}

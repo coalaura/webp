@@ -302,6 +302,17 @@ func webpDecodeRGBAToSize(data []byte, width, height int, opt *DecodeOptions) (p
 }
 
 func webpEncodeGray(pix []byte, width, height, stride int, quality float32, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output []byte, err error) {
+	native, err := webpEncodeGrayNative(pix, width, height, stride, quality, method, targetSize, alphaQuality, autoFilter, threadLevel)
+	defer native.free()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return native.bytes()
+}
+
+func webpEncodeGrayNative(pix []byte, width, height, stride int, quality float32, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output nativeOutput, err error) {
 	if len(pix) == 0 || width <= 0 || height <= 0 || stride <= 0 || quality < 0.0 {
 		err = errors.New("webpEncodeGray: bad arguments")
 		return
@@ -319,22 +330,35 @@ func webpEncodeGray(pix []byte, width, height, stride int, quality float32, meth
 	}
 
 	var cptr_size C.size_t
-	var cptr = C.webpEncodeGray(
+
+	cptr := C.webpEncodeGray(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height),
 		C.int(stride), C.float(quality), C.int(method),
 		C.int(targetSize), C.int(alphaQuality), C.int(autoFilter), C.int(threadLevel),
 		&cptr_size,
 	)
+
+	output = nativeOutput{pointer: cptr, size: cptr_size}
+
 	if cptr == nil || cptr_size == 0 {
 		err = errors.New("webpEncodeGray: failed")
 		return
 	}
-	defer C.WebPFree(unsafe.Pointer(cptr))
-	output, err = copyWebPBytes(unsafe.Pointer(cptr), cptr_size)
 	return
 }
 
 func webpEncodeRGB(pix []byte, width, height, stride int, quality float32, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output []byte, err error) {
+	native, err := webpEncodeRGBNative(pix, width, height, stride, quality, method, targetSize, alphaQuality, autoFilter, threadLevel)
+	defer native.free()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return native.bytes()
+}
+
+func webpEncodeRGBNative(pix []byte, width, height, stride int, quality float32, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output nativeOutput, err error) {
 	if len(pix) == 0 || width <= 0 || height <= 0 || stride <= 0 || quality < 0.0 {
 		err = errors.New("webpEncodeRGB: bad arguments")
 		return
@@ -352,22 +376,35 @@ func webpEncodeRGB(pix []byte, width, height, stride int, quality float32, metho
 	}
 
 	var cptr_size C.size_t
-	var cptr = C.webpEncodeRGB(
+
+	cptr := C.webpEncodeRGB(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height),
 		C.int(stride), C.float(quality), C.int(method),
 		C.int(targetSize), C.int(alphaQuality), C.int(autoFilter), C.int(threadLevel),
 		&cptr_size,
 	)
+
+	output = nativeOutput{pointer: cptr, size: cptr_size}
+
 	if cptr == nil || cptr_size == 0 {
 		err = errors.New("webpEncodeRGB: failed")
 		return
 	}
-	defer C.WebPFree(unsafe.Pointer(cptr))
-	output, err = copyWebPBytes(unsafe.Pointer(cptr), cptr_size)
 	return
 }
 
 func webpEncodeRGBA(pix []byte, width, height, stride int, quality float32, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output []byte, err error) {
+	native, err := webpEncodeRGBANative(pix, width, height, stride, quality, method, targetSize, alphaQuality, autoFilter, threadLevel)
+	defer native.free()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return native.bytes()
+}
+
+func webpEncodeRGBANative(pix []byte, width, height, stride int, quality float32, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output nativeOutput, err error) {
 	if len(pix) == 0 || width <= 0 || height <= 0 || stride <= 0 || quality < 0.0 {
 		err = errors.New("webpEncodeRGBA: bad arguments")
 		return
@@ -385,22 +422,35 @@ func webpEncodeRGBA(pix []byte, width, height, stride int, quality float32, meth
 	}
 
 	var cptr_size C.size_t
-	var cptr = C.webpEncodeRGBA(
+
+	cptr := C.webpEncodeRGBA(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height),
 		C.int(stride), C.float(quality), C.int(method),
 		C.int(targetSize), C.int(alphaQuality), C.int(autoFilter), C.int(threadLevel),
 		&cptr_size,
 	)
+
+	output = nativeOutput{pointer: cptr, size: cptr_size}
+
 	if cptr == nil || cptr_size == 0 {
 		err = errors.New("webpEncodeRGBA: failed")
 		return
 	}
-	defer C.WebPFree(unsafe.Pointer(cptr))
-	output, err = copyWebPBytes(unsafe.Pointer(cptr), cptr_size)
 	return
 }
 
 func webpEncodeLosslessGray(pix []byte, width, height, stride int, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output []byte, err error) {
+	native, err := webpEncodeLosslessGrayNative(pix, width, height, stride, method, targetSize, alphaQuality, autoFilter, threadLevel)
+	defer native.free()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return native.bytes()
+}
+
+func webpEncodeLosslessGrayNative(pix []byte, width, height, stride int, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output nativeOutput, err error) {
 	if len(pix) == 0 || width <= 0 || height <= 0 || stride <= 0 {
 		err = errors.New("webpEncodeLosslessGray: bad arguments")
 		return
@@ -418,22 +468,35 @@ func webpEncodeLosslessGray(pix []byte, width, height, stride int, method int, t
 	}
 
 	var cptr_size C.size_t
-	var cptr = C.webpEncodeLosslessGray(
+
+	cptr := C.webpEncodeLosslessGray(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height),
 		C.int(stride), C.int(method),
 		C.int(targetSize), C.int(alphaQuality), C.int(autoFilter), C.int(threadLevel),
 		&cptr_size,
 	)
+
+	output = nativeOutput{pointer: cptr, size: cptr_size}
+
 	if cptr == nil || cptr_size == 0 {
 		err = errors.New("webpEncodeLosslessGray: failed")
 		return
 	}
-	defer C.WebPFree(unsafe.Pointer(cptr))
-	output, err = copyWebPBytes(unsafe.Pointer(cptr), cptr_size)
 	return
 }
 
 func webpEncodeLosslessRGB(pix []byte, width, height, stride int, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output []byte, err error) {
+	native, err := webpEncodeLosslessRGBNative(pix, width, height, stride, method, targetSize, alphaQuality, autoFilter, threadLevel)
+	defer native.free()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return native.bytes()
+}
+
+func webpEncodeLosslessRGBNative(pix []byte, width, height, stride int, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output nativeOutput, err error) {
 	if len(pix) == 0 || width <= 0 || height <= 0 || stride <= 0 {
 		err = errors.New("webpEncodeLosslessRGB: bad arguments")
 		return
@@ -451,22 +514,35 @@ func webpEncodeLosslessRGB(pix []byte, width, height, stride int, method int, ta
 	}
 
 	var cptr_size C.size_t
-	var cptr = C.webpEncodeLosslessRGB(
+
+	cptr := C.webpEncodeLosslessRGB(
 		(*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height),
 		C.int(stride), C.int(method),
 		C.int(targetSize), C.int(alphaQuality), C.int(autoFilter), C.int(threadLevel),
 		&cptr_size,
 	)
+
+	output = nativeOutput{pointer: cptr, size: cptr_size}
+
 	if cptr == nil || cptr_size == 0 {
 		err = errors.New("webpEncodeLosslessRGB: failed")
 		return
 	}
-	defer C.WebPFree(unsafe.Pointer(cptr))
-	output, err = copyWebPBytes(unsafe.Pointer(cptr), cptr_size)
 	return
 }
 
 func webpEncodeLosslessRGBA(exact int, pix []byte, width, height, stride int, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int) (output []byte, err error) {
+	native, err := webpEncodeLosslessRGBANative(exact, pix, width, height, stride, method, targetSize, alphaQuality, autoFilter, threadLevel, false)
+	defer native.free()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return native.bytes()
+}
+
+func webpEncodeLosslessRGBANative(exact int, pix []byte, width, height, stride int, method int, targetSize int, alphaQuality int, autoFilter int, threadLevel int, nrgba bool) (output nativeOutput, err error) {
 	if len(pix) == 0 || width <= 0 || height <= 0 || stride <= 0 {
 		err = errors.New("webpEncodeLosslessRGBA: bad arguments")
 		return
@@ -484,18 +560,20 @@ func webpEncodeLosslessRGBA(exact int, pix []byte, width, height, stride int, me
 	}
 
 	var cptr_size C.size_t
-	var cptr = C.webpEncodeLosslessRGBA(
+
+	cptr := C.webpEncodeLosslessRGBAImport(
 		C.int(exact), (*C.uint8_t)(unsafe.Pointer(&pix[0])), C.int(width), C.int(height),
 		C.int(stride), C.int(method),
 		C.int(targetSize), C.int(alphaQuality), C.int(autoFilter), C.int(threadLevel),
-		&cptr_size,
+		&cptr_size, C.int(boolToInt(nrgba)),
 	)
+
+	output = nativeOutput{pointer: cptr, size: cptr_size}
+
 	if cptr == nil || cptr_size == 0 {
 		err = errors.New("webpEncodeLosslessRGBA: failed")
 		return
 	}
-	defer C.WebPFree(unsafe.Pointer(cptr))
-	output, err = copyWebPBytes(unsafe.Pointer(cptr), cptr_size)
 	return
 }
 

@@ -91,10 +91,14 @@ uint8_t* webpEncodeLosslessRGBA(
 	int exact, const uint8_t* rgba, int width, int height, int stride,
 	int method, int target_size, int alpha_quality, int autofilter, int thread_level, size_t* output_size
 );
+uint8_t* webpEncodeLosslessRGBAImport(
+	int exact, const uint8_t* rgba, int width, int height, int stride,
+	int method, int target_size, int alpha_quality, int autofilter, int thread_level, size_t* output_size, int nrgba
+);
 
 int webpEncodeToWriter(
 	const uint8_t* pixels, int width, int height, int stride, int mode,
-	const WebPConfig* config, void* custom_ptr
+	const WebPConfig* config, void* custom_ptr, int nrgba
 );
 
 char* webpGetEXIF(const uint8_t* data, size_t data_size, size_t* metadata_size);

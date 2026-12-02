@@ -101,7 +101,7 @@ func encodeSettings(opt *Options) (method, targetSize, alphaQuality int, autoFil
 }
 
 func encode(w io.Writer, m image.Image, opt *Options) (err error) {
-	var output []byte
+	var output nativeOutput
 
 	method, targetSize, alphaQuality, autoFilter, useThreads, quality, lossless, exact, _, err := encodeSettings(opt)
 	if err != nil {
@@ -109,46 +109,38 @@ func encode(w io.Writer, m image.Image, opt *Options) (err error) {
 	}
 
 	if lossless {
-		switch m := adjustImage(m).(type) {
+		switch m := adjustEncodeImage(m, true).(type) {
 		case *image.Gray:
-			if output, err = encodeLosslessGray(m, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
-				return
-			}
+			output, err = webpEncodeLosslessGrayNative(m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads))
 		case *RGBImage:
-			if output, err = encodeLosslessRGB(m, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
-				return
-			}
+			output, err = webpEncodeLosslessRGBNative(m.XPix, m.XRect.Dx(), m.XRect.Dy(), m.XStride, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads))
 		case *image.RGBA:
-			if exact {
-				output, err = encodeExactLosslessRGBA(m, method, targetSize, alphaQuality, autoFilter, useThreads)
-			} else {
-				output, err = encodeLosslessRGBA(m, method, targetSize, alphaQuality, autoFilter, useThreads)
-			}
-			if err != nil {
-				return
-			}
+			output, err = webpEncodeLosslessRGBANative(boolToInt(exact), m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads), false)
+		case *image.NRGBA:
+			output, err = webpEncodeLosslessRGBANative(boolToInt(exact), m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads), true)
 		default:
 			panic("image/webp: Encode, unreachable!")
 		}
 	} else {
 		switch m := adjustImage(m).(type) {
 		case *image.Gray:
-			if output, err = encodeGray(m, quality, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
-				return
-			}
+			output, err = webpEncodeGrayNative(m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, quality, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads))
 		case *RGBImage:
-			if output, err = encodeRGB(m, quality, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
-				return
-			}
+			output, err = webpEncodeRGBNative(m.XPix, m.XRect.Dx(), m.XRect.Dy(), m.XStride, quality, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads))
 		case *image.RGBA:
-			if output, err = encodeRGBA(m, quality, method, targetSize, alphaQuality, autoFilter, useThreads); err != nil {
-				return
-			}
+			output, err = webpEncodeRGBANative(m.Pix, m.Rect.Dx(), m.Rect.Dy(), m.Stride, quality, method, targetSize, alphaQuality, boolToInt(autoFilter), boolToInt(useThreads))
 		default:
 			panic("image/webp: Encode, unreachable!")
 		}
 	}
-	return writeAll(w, output)
+
+	defer output.free()
+
+	if err != nil {
+		return err
+	}
+
+	return output.writeTo(w)
 }
 
 func writeAll(w io.Writer, data []byte) error {
@@ -172,6 +164,16 @@ func writeAll(w io.Writer, data []byte) error {
 	}
 
 	return nil
+}
+
+func adjustEncodeImage(m image.Image, lossless bool) image.Image {
+	if lossless {
+		if nrgba, ok := m.(*image.NRGBA); ok {
+			return nrgba
+		}
+	}
+
+	return adjustImage(m)
 }
 
 func adjustImage(m image.Image) image.Image {
