@@ -6,6 +6,9 @@ on:
       - main
       - master
       - "releases/*"
+permissions:
+  contents: read
+
 jobs:
   build-and-test-ubuntu:
     runs-on: ubuntu-latest
